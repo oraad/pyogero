@@ -1,17 +1,27 @@
 version: 2
 updates:
+  # One PR for all GitHub Actions bumps.
   - package-ecosystem: github-actions
     directory: /
     target-branch: main
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
+  # Runtime dependencies (aiohttp, pydantic, ...) stay as individual PRs.
+  # Note: tests mock aiohttp via aioresponses, which can lag behind new aiohttp
+  # releases (aiohttp 3.14 needed a shim in tests/conftest.py). A failing
+  # aiohttp bump PR usually means aioresponses needs an update, not pyogero.
   - package-ecosystem: uv
     directory: /
     target-branch: main
     schedule:
       interval: weekly
     groups:
+      # All dev tooling in a single PR.
       dev-dependencies:
         patterns:
           - "pytest*"
