@@ -70,6 +70,16 @@ uv pip install -c constraints-home-assistant-2026.3.2.txt -e .
 
 Build release artifacts with `uv run python -m build` (requires dev dependencies).
 
+### Releasing
+
+Releases are made by the pipeline:
+
+1. Add user-facing notes under `## Unreleased` in `CHANGELOG.md` as you change things.
+2. Run **Actions → Prepare release** (optionally choosing `patch`, `minor` or `major`; `auto` infers it from the commit subjects since the last tag: `feat` means minor, a `!` or `BREAKING CHANGE` means major, otherwise patch, and 0.x never jumps to 1.0.0 by itself). It bumps `pyproject.toml` and `uv.lock`, moves the Unreleased entries under the new version, runs the checks and opens a `Release vX.Y.Z` pull request.
+3. Merge that pull request. The **Release** workflow re-runs the checks, tags `vX.Y.Z`, builds, creates the GitHub release (its notes are the changelog section) and publishes to PyPI with the `PYPI_TOKEN` secret.
+
+`tools/release.py` holds the version and changelog logic and is covered by `tests/test_release_script.py`.
+
 ## Releasing
 
 1. Bump `version` in `pyproject.toml` and document changes in `CHANGELOG.md`.

@@ -97,6 +97,16 @@ jobs:
       - name: Setup uv
         uses: ./.github/actions/setup-uv
 
+      - name: Check the tag matches the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 tools/release.py check-tag "$TAG"
+
+      - name: Extract release notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 tools/release.py notes "${TAG#v}" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Build distributions
         run: uv build
 
@@ -111,7 +121,7 @@ jobs:
         with:
           tag: ${{ github.ref_name }}
           allowUpdates: true
-          generateReleaseNotes: true
+          bodyFile: ${{ runner.temp }}/release-notes.md
           artifacts: dist/*
           replacesArtifacts: true
 
