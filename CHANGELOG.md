@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Development/CI only (no library changes): upgrade locked dependencies (aiohttp 3.14, pydantic 2.14, ruff 0.17.6, ...), bump `astral-sh/setup-uv` to v10, harden workflows (least-privilege permissions, timeouts, concurrency, Python 3.14/3.15 test matrix), group Dependabot updates, and lint for Python 3.14 (`ruff` `target-version` was still `py312` although `requires-python` is `>=3.14`).
+- Python 3.14: use deferred annotations (dropped `from __future__ import annotations`), a `type` alias for `Content`, `@dataclass(slots=True)` result types, `Self` for `BillAmount.parse`, and module loggers instead of the root logger (the library no longer calls `logging.debug`, which could install a root handler). Tested on the free-threaded `3.14t` build.
+- Add request timeouts (`timeout=`, default 30 s) to both clients; timeouts raise `OgeroCommunicationError`.
+- Add `SessionExpiredError` and `ReauthenticationFailedError`, both subclasses of `AuthenticationException`, so callers can tell a replaced session from rejected credentials without comparing messages.
+- Malformed login responses, error responses and scraped pages now raise `OgeroParseError` instead of `KeyError`/`ValueError`/`JSONDecodeError`.
+- The async client serializes `login()` and requests with a lock (Ogero allows one session per account).
+- Development/CI: upgrade locked dependencies (aiohttp 3.14, pydantic 2.14, ruff 0.17.6, ...), bump `astral-sh/setup-uv` to v10, harden workflows (least-privilege permissions, timeouts, concurrency, Python 3.14, 3.14t and 3.15 test matrix), group Dependabot updates, and lint for Python 3.14 (`ruff` `target-version` was still `py312` although `requires-python` is `>=3.14`).
 
 ## 0.14.3
 

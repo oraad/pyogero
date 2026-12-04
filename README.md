@@ -22,6 +22,25 @@ async with aiohttp.ClientSession() as session:
     await client.login()
 ```
 
+## Python support
+
+Python **3.14 or newer** (`requires-python = ">=3.14"`). The package is typed (`py.typed`) and tested on the standard build and the free-threaded `3.14t` build.
+
+- Every request has a timeout (`timeout=`, default 30 s). A timeout raises `OgeroCommunicationError`.
+- Ogero allows **one session per account**: a login from the website or the app ends the client's session. The client logs in again and retries once. The async client serializes its calls, so use one client per login and do not share it between accounts; the sync client is not thread-safe.
+
+## Errors
+
+All exceptions derive from `OgeroError`.
+
+| Exception | Meaning |
+| --- | --- |
+| `AuthenticationException` | Login rejected (wrong credentials, or a message from Ogero). |
+| `SessionExpiredError` | Subclass of `AuthenticationException`: the session is no longer valid. Handled internally by logging in again. |
+| `ReauthenticationFailedError` | Subclass of `AuthenticationException`: the login worked but the new session was rejected again, usually because another client keeps logging in. It is not evidence of wrong credentials. |
+| `OgeroCommunicationError` | Network error, timeout, or an HTTP error status. |
+| `OgeroParseError` | Unexpected page or payload (maintenance page, changed layout, malformed JSON). |
+
 ## Home Assistant compatibility
 
 Runtime dependency versions are capped at the versions used by [Home Assistant 2026.3.2](https://github.com/home-assistant/core/blob/2026.3.2/homeassistant/package_constraints.txt) (`requests`, `aiohttp`, `beautifulsoup4`, `pydantic`). To install exact pins in a virtual environment:
