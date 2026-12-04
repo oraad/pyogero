@@ -14,11 +14,12 @@ from aioresponses import aioresponses
 
 import pyogero
 import pyogero.asyncio
-from pyogero import types
+from pyogero import types, utils
 from pyogero._client import REAUTH_FAILED_MSG
 from pyogero.const import API_ENDPOINTS, DEFAULT_TIMEOUT
 from pyogero.exceptions import (
     AuthenticationException,
+    InvalidCredentialsError,
     OgeroCommunicationError,
     OgeroParseError,
     ReauthenticationFailedError,
@@ -292,3 +293,67 @@ def test_content_alias() -> None:
     """``Content`` is a PEP 695 type alias."""
     assert isinstance(types.Content, TypeAliasType)
     assert types.Content.__value__ == bytes | str
+
+
+# -- error codes and credentials ----------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_wrong_credentials_raise_invalid_credentials_with_code(aio_mock) -> None:
+    """Ogero's 'wrong username/password' (code 2002) has its own exception."""
+    payload, status, headers = failed_login_response()
+    aio_mock.post(LOGIN_URL, status=status, payload=payload, headers=headers)
+    async with aiohttp.ClientSession() as session:
+        client = pyogero.asyncio.Ogero("user", "bad", session=session)
+        with pytest.raises(InvalidCredentialsError) as exc:
+            await client.login()
+    assert exc.value.code == "2002"
+    assert str(exc.value) == "Wrong username/password combination"
+
+
+@pytest.mark.asyncio
+async def test_other_rejections_keep_their_code_but_are_not_credentials(
+    aio_mock,
+) -> None:
+    """Any other error code is a plain AuthenticationException carrying the code."""
+    body = '{"error": {"code": 5000, "message": "Service unavailable"}}'
+    aio_mock.post(LOGIN_URL, status=400, body=body, headers=json_headers)
+    async with aiohttp.ClientSession() as session:
+        client = pyogero.asyncio.Ogero("user", "pass", session=session)
+        with pytest.raises(AuthenticationException) as exc:
+            await client.login()
+    assert not isinstance(exc.value, InvalidCredentialsError)
+    assert exc.value.code == 5000
+    assert str(exc.value) == "Service unavailable"
+
+
+def test_authentication_exception_defaults() -> None:
+    """The message-only form used elsewhere keeps working."""
+    exc = AuthenticationException("bad")
+    assert str(exc) == "bad"
+    assert exc.code is None
+
+
+# -- bill dates ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("May2026", (2026, 5)), ("Dec2025", (2025, 12)), ("jan 2024", (2024, 1))],
+)
+def test_bill_date_does_not_depend_on_locale(text, expected) -> None:
+    """Month names are English whatever LC_TIME is set to."""
+    parsed = utils._parse_bill_date(text)
+    assert (parsed.year, parsed.month, parsed.day) == (*expected, 1)
+
+
+@pytest.mark.parametrize("text", ["", "Foo2026", "May26", "2026May"])
+def test_bill_date_rejects_garbage(text) -> None:
+    """Unexpected text is a ValueError (wrapped into OgeroParseError by callers)."""
+    with pytest.raises(ValueError, match="Unexpected bill date"):
+        utils._parse_bill_date(text)
+
+
+def test_version_is_exposed() -> None:
+    """``pyogero.__version__`` reflects the installed metadata."""
+    assert re.match(r"^\d+\.\d+\.\d+|^0\+unknown$", pyogero.__version__)

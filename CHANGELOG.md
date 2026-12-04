@@ -6,6 +6,8 @@
 - Add request timeouts (`timeout=`, default 30 s) to both clients; timeouts raise `OgeroCommunicationError`.
 - Add `SessionExpiredError` and `ReauthenticationFailedError`, both subclasses of `AuthenticationException`, so callers can tell a replaced session from rejected credentials without comparing messages.
 - Malformed login responses, error responses and scraped pages now raise `OgeroParseError` instead of `KeyError`/`ValueError`/`JSONDecodeError`.
+- `AuthenticationException` now carries Ogero's error `code`, and wrong credentials (code `2002`) raise the new `InvalidCredentialsError` subclass, so callers can tell them from other rejections such as outages.
+- Bill dates (`May2026`) are parsed without `strptime("%b")`, so they no longer depend on the process locale. Add `pyogero.__version__`.
 - The async client serializes `login()` and requests with a lock (Ogero allows one session per account).
 - Development/CI: upgrade locked dependencies (aiohttp 3.14, pydantic 2.14, ruff 0.17.6, ...), bump `astral-sh/setup-uv` to v10, harden workflows (least-privilege permissions, timeouts, concurrency, Python 3.14, 3.14t and 3.15 test matrix), group Dependabot updates, and lint for Python 3.14 (`ruff` `target-version` was still `py312` although `requires-python` is `>=3.14`).
 

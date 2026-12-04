@@ -46,13 +46,44 @@ def _parse_bill_status(amount_tag: Tag) -> BillStatus:
     return BillStatus.UNKNOWN
 
 
+_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        (
+            "jan",
+            "feb",
+            "mar",
+            "apr",
+            "may",
+            "jun",
+            "jul",
+            "aug",
+            "sep",
+            "oct",
+            "nov",
+            "dec",
+        ),
+        start=1,
+    )
+}
+
+
+def _parse_bill_date(text: str) -> datetime:
+    """Parse ``May2026`` without depending on the process locale (``%b``)."""
+    month, year = text[:3].lower(), text[3:].strip()
+    if month not in _MONTHS or not year.isdecimal() or len(year) != 4:
+        msg = f"Unexpected bill date {text!r}"
+        raise ValueError(msg)
+    return datetime(int(year), _MONTHS[month], 1)  # noqa: DTZ001
+
+
 def _parse_bill(bill_tag: Tag) -> Bill | None:
     col_date = bill_tag.find(class_="BillDate")
     if col_date is None:
         return None
 
     date_text = col_date.get_text(strip=True)
-    bill_date = datetime.strptime(date_text, "%b%Y")  # noqa: DTZ007
+    bill_date = _parse_bill_date(date_text)
 
     _LOGGER.debug("date: %s", bill_date.strftime("%b %Y"))
 

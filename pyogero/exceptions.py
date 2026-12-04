@@ -6,7 +6,18 @@ class OgeroError(Exception):
 
 
 class AuthenticationException(OgeroError):
-    """Authentication error for Ogero."""
+    """Authentication error for Ogero.
+
+    ``code`` is the error code Ogero sent with a rejected login, when it sent one.
+    """
+
+    def __init__(self, message: str = "", *, code: str | int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class InvalidCredentialsError(AuthenticationException):
+    """Ogero rejected the username/password combination."""
 
 
 class SessionExpiredError(AuthenticationException):

@@ -1,7 +1,11 @@
 """Shared HTTP helpers for sync and async Ogero clients."""
 
-from .const import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_OK
-from .exceptions import AuthenticationException, SessionExpiredError
+from .const import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_OK, INVALID_CREDENTIALS_CODE
+from .exceptions import (
+    AuthenticationException,
+    InvalidCredentialsError,
+    SessionExpiredError,
+)
 from .types import Account, ErrorResponse
 from .utils import parse_error_message
 
@@ -47,8 +51,12 @@ def check_response_auth_failure(
         and "application/json" in content_type
         and json_body is not None
     ):
-        msg = json_body["error"]["message"]
-        raise AuthenticationException(msg)
+        error = json_body["error"]
+        msg = error["message"]
+        code = error.get("code")
+        if code is not None and str(code) == INVALID_CREDENTIALS_CODE:
+            raise InvalidCredentialsError(msg, code=code)
+        raise AuthenticationException(msg, code=code)
 
     if (
         status == HTTP_STATUS_OK

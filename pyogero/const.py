@@ -54,5 +54,8 @@ LEBANON_TIMEZONE = ZoneInfo("Asia/Beirut")
 HTTP_STATUS_OK = 200
 HTTP_STATUS_BAD_REQUEST = 400
 
+# Error code Ogero returns for "Wrong username/password combination".
+INVALID_CREDENTIALS_CODE = "2002"
+
 # Seconds before a request to Ogero is abandoned.
 DEFAULT_TIMEOUT = 30.0

@@ -29,6 +29,7 @@ from pyogero.const import (
 )
 from pyogero.exceptions import (
     AuthenticationException,
+    InvalidCredentialsError,
     OgeroCommunicationError,
     OgeroParseError,
     ReauthenticationFailedError,
@@ -51,6 +52,7 @@ __all__ = [
     "BillInfo",
     "BillStatus",
     "ConsumptionInfo",
+    "InvalidCredentialsError",
     "Ogero",
     "OgeroCommunicationError",
     "OgeroParseError",

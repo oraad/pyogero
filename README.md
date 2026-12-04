@@ -35,7 +35,8 @@ All exceptions derive from `OgeroError`.
 
 | Exception | Meaning |
 | --- | --- |
-| `AuthenticationException` | Login rejected (wrong credentials, or a message from Ogero). |
+| `AuthenticationException` | Login rejected. `exc.code` is the error code Ogero sent, when there was one. |
+| `InvalidCredentialsError` | Subclass of `AuthenticationException`: Ogero said the username/password combination is wrong (code `2002`). |
 | `SessionExpiredError` | Subclass of `AuthenticationException`: the session is no longer valid. Handled internally by logging in again. |
 | `ReauthenticationFailedError` | Subclass of `AuthenticationException`: the login worked but the new session was rejected again, usually because another client keeps logging in. It is not evidence of wrong credentials. |
 | `OgeroCommunicationError` | Network error, timeout, or an HTTP error status. |
