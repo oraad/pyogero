@@ -107,7 +107,7 @@ def consumption_callback(url: URL, **kwargs: dict[str, Any]) -> CallbackResult:
 
 
 @pytest.fixture(name="aio_mock")
-def mock_aioresponse() -> Generator[aioresponses, Any, None]:
+def mock_aioresponse() -> Generator[aioresponses, Any]:
     """Mock aio response."""
     with aioresponses() as mock:
         mock.post(API_ENDPOINTS["login"], callback=login_callback, repeat=True)

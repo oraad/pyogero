@@ -15,18 +15,34 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   check:
-    name: Lint, test, and build
+    name: Lint, test, and build (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Newer, not-yet-classified Python versions are informational only.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.14"
+            experimental: false
+          - python-version: "3.15"
+            experimental: true
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup uv
         uses: ./.github/actions/setup-uv
+        with:
+          python-version: ${{ matrix.python-version }}
 
       - name: Ruff check
         run: uv run ruff check .

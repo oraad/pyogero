@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development/CI only (no library changes): upgrade locked dependencies (aiohttp 3.14, pydantic 2.14, ruff 0.17.6, ...), bump `astral-sh/setup-uv` to v10, harden workflows (least-privilege permissions, timeouts, concurrency, Python 3.14/3.15 test matrix), group Dependabot updates, and lint for Python 3.14 (`ruff` `target-version` was still `py312` although `requires-python` is `>=3.14`).
+
 ## 0.14.3
 
 - Fix `OverflowError` raised when the My Ogero portal reports the total quota as `Unlimited`. `ConsumptionInfo.quota` is now a `float` and parses to `inf` for unlimited plans instead of failing to convert to `int`.
