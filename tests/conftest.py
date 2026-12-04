@@ -1,7 +1,5 @@
 """Shared pytest configuration."""
 
-from __future__ import annotations
-
 import inspect
 from types import SimpleNamespace
 from typing import Any

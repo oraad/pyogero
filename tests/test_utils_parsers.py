@@ -1,7 +1,5 @@
 """Unit tests for HTML/JSON parsers."""
 
-from __future__ import annotations
-
 import math
 from datetime import datetime
 

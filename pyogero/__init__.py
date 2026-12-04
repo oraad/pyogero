@@ -1,7 +1,5 @@
 """A class for interacting with Ogero APIs."""
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 
@@ -17,12 +15,14 @@ from ._client import (
     validate_response_body,
 )
 from ._http import build_request_params, validate_credentials
-from .const import API_ENDPOINTS, DefaultHeaders, default_headers
+from .const import API_ENDPOINTS, DEFAULT_TIMEOUT, DefaultHeaders, default_headers
 from .exceptions import (
     AuthenticationException,
     OgeroCommunicationError,
     OgeroError,
     OgeroParseError,
+    ReauthenticationFailedError,
+    SessionExpiredError,
 )
 from .types import (
     Account,
@@ -47,6 +47,8 @@ __all__ = [
     "OgeroCommunicationError",
     "OgeroError",
     "OgeroParseError",
+    "ReauthenticationFailedError",
+    "SessionExpiredError",
 ]
 
 
@@ -60,13 +62,15 @@ class Ogero:
         session: Session | None = None,
         logger: logging.Logger | None = None,
         debug: bool = False,  # noqa: FBT001, FBT002
+        timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         validate_credentials(username, password)
 
         self.username = username
         self.password = password
         self.debug = debug
-        self.logger = logger if logger is not None else logging.getLogger()
+        self.timeout = timeout
+        self.logger = logger if logger is not None else logging.getLogger(__name__)
         self.session_id: str | None = None
 
         self.session = session or Session()
@@ -80,7 +84,9 @@ class Ogero:
         payload = {"Username": self.username, "Password": self.password}
 
         try:
-            with self.session.post(url, headers=headers, data=payload) as response:
+            with self.session.post(
+                url, headers=headers, data=payload, timeout=self.timeout
+            ) as response:
                 self.session_id = None
                 status_code = response.status_code
                 body = validate_response_body(
@@ -148,7 +154,9 @@ class Ogero:
             assert self.session_id is not None
             params = build_request_params(self.session_id, self.username, account)
             formatted_url = url.format_map(params)
-            response = self.session.get(formatted_url, headers=_headers)
+            response = self.session.get(
+                formatted_url, headers=_headers, timeout=self.timeout
+            )
             return validate_response_body(
                 response.status_code,
                 response.headers.get("content-type"),

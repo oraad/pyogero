@@ -1,20 +1,16 @@
 """Domain types for Ogero API responses."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING, TypedDict
+from typing import Self, TypedDict
 
 from pydantic import BaseModel
 
-if TYPE_CHECKING:
-    from datetime import datetime
-
-Content = bytes | str
+type Content = bytes | str
 
 
-@dataclass
+@dataclass(slots=True)
 class Account:
     """Phone and internet account identifiers."""
 
@@ -36,7 +32,7 @@ class BillStatus(Enum):
     UNPAID = 2
 
 
-@dataclass
+@dataclass(slots=True)
 class BillAmount:
     """Monetary amount with currency."""
 
@@ -47,12 +43,12 @@ class BillAmount:
         if self.currency in ("L.L.", "LL", "L.L"):
             self.currency = "LBP"
 
-    @staticmethod
-    def parse(str_val: str) -> BillAmount:
+    @classmethod
+    def parse(cls, str_val: str) -> Self:
         """Parse a string like ``1,234 L.L.`` into a BillAmount."""
         amount_str, currency = str_val.split(" ", 1)
         amount = float(amount_str.replace(",", ""))
-        return BillAmount(amount=amount, currency=currency)
+        return cls(amount=amount, currency=currency)
 
     def __str__(self) -> str:
         return f"{self.amount!s} {self.currency}"
@@ -61,7 +57,7 @@ class BillAmount:
         return self.__str__()
 
 
-@dataclass
+@dataclass(slots=True)
 class Bill:
     """A single bill row."""
 
@@ -83,7 +79,7 @@ class Bill:
         return self.__str__()
 
 
-@dataclass
+@dataclass(slots=True)
 class BillInfo:
     """Outstanding balance and bill history."""
 
@@ -97,7 +93,7 @@ class BillInfo:
         return self.__str__()
 
 
-@dataclass
+@dataclass(slots=True)
 class ConsumptionInfo:
     """Internet consumption snapshot."""
 

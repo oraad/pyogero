@@ -1,7 +1,5 @@
 """Communication and regression tests for sync/async clients."""
 
-from __future__ import annotations
-
 import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any

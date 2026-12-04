@@ -1,15 +1,9 @@
 """Shared HTTP helpers for sync and async Ogero clients."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from .const import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_OK
-from .exceptions import AuthenticationException
+from .exceptions import AuthenticationException, SessionExpiredError
+from .types import Account, ErrorResponse
 from .utils import parse_error_message
-
-if TYPE_CHECKING:
-    from .types import Account, ErrorResponse
 
 LOGIN_REQUIRED_PREFIX = "You are required to login"
 
@@ -64,4 +58,4 @@ def check_response_auth_failure(
     ):
         msg = parse_error_message(html_content)
         if msg is not None and msg.startswith(LOGIN_REQUIRED_PREFIX):
-            raise AuthenticationException(msg)
+            raise SessionExpiredError(msg)

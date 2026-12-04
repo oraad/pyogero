@@ -1,11 +1,10 @@
 """aiohttp support for Ogero."""
 
-from __future__ import annotations
-
+import asyncio
 import logging
 
 try:
-    from aiohttp import ClientSession
+    from aiohttp import ClientSession, ClientTimeout
     from aiohttp.client_exceptions import ClientError
 except ImportError as err:
     msg = (
@@ -22,11 +21,18 @@ from pyogero._client import (
     validate_response_body,
 )
 from pyogero._http import build_request_params, validate_credentials
-from pyogero.const import API_ENDPOINTS, DefaultHeaders, default_headers
+from pyogero.const import (
+    API_ENDPOINTS,
+    DEFAULT_TIMEOUT,
+    DefaultHeaders,
+    default_headers,
+)
 from pyogero.exceptions import (
     AuthenticationException,
     OgeroCommunicationError,
     OgeroParseError,
+    ReauthenticationFailedError,
+    SessionExpiredError,
 )
 from pyogero.types import (
     Account,
@@ -48,11 +54,17 @@ __all__ = [
     "Ogero",
     "OgeroCommunicationError",
     "OgeroParseError",
+    "ReauthenticationFailedError",
+    "SessionExpiredError",
 ]
 
 
 class Ogero:
-    """aiohttp class for interacting with Ogero APIs."""
+    """aiohttp class for interacting with Ogero APIs.
+
+    Ogero keeps one session per account, so calls on one client are serialized:
+    two concurrent logins would invalidate each other. Use one client per login.
+    """
 
     def __init__(
         self,
@@ -61,18 +73,25 @@ class Ogero:
         session: ClientSession,
         logger: logging.Logger | None = None,
         debug: bool = False,  # noqa: FBT001, FBT002
+        timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         validate_credentials(username, password)
 
         self.username = username
         self.password = password
         self.debug = debug
-        self.logger = logger if logger is not None else logging.getLogger()
+        self.timeout = timeout
+        self.logger = logger if logger is not None else logging.getLogger(__name__)
         self.session_id: str | None = None
         self.session = session
+        self._lock = asyncio.Lock()
 
     async def login(self) -> bool:
         """Log into the account and caches the session id."""
+        async with self._lock:
+            return await self._login()
+
+    async def _login(self) -> bool:
         url = API_ENDPOINTS["login"]
 
         headers = default_headers()
@@ -80,7 +99,10 @@ class Ogero:
 
         try:
             async with self.session.post(
-                url, headers=headers, data=payload
+                url,
+                headers=headers,
+                data=payload,
+                timeout=ClientTimeout(total=self.timeout),
             ) as response:
                 self.session_id = None
                 status = response.status
@@ -91,8 +113,8 @@ class Ogero:
                     body,
                 )
                 jsondata = parse_login_response(body)
-        except ClientError as ex:
-            raise OgeroCommunicationError(str(ex)) from ex
+        except (ClientError, TimeoutError) as ex:
+            raise OgeroCommunicationError(str(ex) or type(ex).__name__) from ex
 
         self.logger.debug("Login response status: %s", status)
 
@@ -141,10 +163,20 @@ class Ogero:
         max_retries: int = 1,
     ) -> bytes:
         """Send get request and return the validated response body."""
+        async with self._lock:
+            return await self._request_get(url, account, headers, max_retries)
+
+    async def _request_get(
+        self,
+        url: str,
+        account: Account | None,
+        headers: DefaultHeaders | None,
+        max_retries: int,
+    ) -> bytes:
         ensure_reauth_retries(max_retries)
 
         if self.session_id is None:
-            await self.login()
+            await self._login()
 
         _headers: DefaultHeaders = headers if headers is not None else default_headers()
 
@@ -152,7 +184,11 @@ class Ogero:
             assert self.session_id is not None
             params = build_request_params(self.session_id, self.username, account)
             formatted_url = url.format_map(params)
-            async with self.session.get(formatted_url, headers=_headers) as response:
+            async with self.session.get(
+                formatted_url,
+                headers=_headers,
+                timeout=ClientTimeout(total=self.timeout),
+            ) as response:
                 body = await response.read()
                 return validate_response_body(
                     response.status,
@@ -161,7 +197,7 @@ class Ogero:
                 )
         except AuthenticationException as ex:
             self.logger.debug("AuthenticationException: %s", ex)
-            await self.login()
-            return await self.request_get(url, account, headers, max_retries - 1)
-        except ClientError as ex:
-            raise OgeroCommunicationError(str(ex)) from ex
+            await self._login()
+            return await self._request_get(url, account, headers, max_retries - 1)
+        except (ClientError, TimeoutError) as ex:
+            raise OgeroCommunicationError(str(ex) or type(ex).__name__) from ex
