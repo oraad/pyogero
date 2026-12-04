@@ -23,7 +23,7 @@ jobs:
     name: Lint, test, and build (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Newer, not-yet-classified Python versions are informational only.
+    # The free-threaded (3.14t) and not-yet-released (3.15) builds are informational.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -31,6 +31,8 @@ jobs:
         include:
           - python-version: "3.14"
             experimental: false
+          - python-version: "3.14t"
+            experimental: true
           - python-version: "3.15"
             experimental: true
     steps:
@@ -52,6 +54,11 @@ jobs:
 
       - name: Test
         run: uv run pytest tests/ -m "not integration"
+
+      - name: Check the free-threaded build keeps the GIL disabled
+        if: endsWith(matrix.python-version, 't')
+        run: |
+          uv run python -c "import sys, pyogero, pyogero.asyncio; assert not sys._is_gil_enabled(), 'an extension re-enabled the GIL'"
 
       - name: Build
         run: uv build
