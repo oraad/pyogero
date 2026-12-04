@@ -48,6 +48,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      created: ${{ steps.created.outputs.created }}
     permissions:
       contents: write
     steps:
@@ -73,15 +76,30 @@ jobs:
           fi
 
       - name: Create tag
+        id: create
         if: steps.version.outputs.exists != 'true'
         uses: rickstaa/action-create-tag@v1
         with:
           tag: ${{ steps.version.outputs.tag }}
           message: Release ${{ steps.version.outputs.tag }}
 
+      - name: Report whether a tag was created
+        id: created
+        env:
+          EXISTS: ${{ steps.version.outputs.exists }}
+        run: echo "created=$([ "$EXISTS" = true ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Build and publish
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Runs for a version tag pushed by hand, and in the same run as the tag job when
+    # that job created the tag: a tag created with the workflow token does not start
+    # another workflow run, so waiting for the tag push would never publish.
+    needs: tag
+    if: |
+      !cancelled() && (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+        needs.tag.outputs.created == 'true'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -91,6 +109,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # The tag created by the tag job, or the pushed tag.
+          ref: ${{ needs.tag.outputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -99,12 +119,12 @@ jobs:
 
       - name: Check the tag matches the package version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag || github.ref_name }}
         run: python3 tools/release.py check-tag "$TAG"
 
       - name: Extract release notes from the changelog
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag || github.ref_name }}
         run: python3 tools/release.py notes "${TAG#v}" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Build distributions
@@ -119,7 +139,7 @@ jobs:
       - name: Create GitHub release
         uses: ncipollo/release-action@v1
         with:
-          tag: ${{ github.ref_name }}
+          tag: ${{ needs.tag.outputs.tag || github.ref_name }}
           allowUpdates: true
           bodyFile: ${{ runner.temp }}/release-notes.md
           artifacts: dist/*
@@ -129,3 +149,5 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           password: ${{ secrets.PYPI_TOKEN }}
+          # A re-run after a partial failure must not fail on files already uploaded.
+          skip-existing: true
