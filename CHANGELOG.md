@@ -9,6 +9,7 @@
 - `AuthenticationException` now carries Ogero's error `code`, and wrong credentials (code `2002`) raise the new `InvalidCredentialsError` subclass, so callers can tell them from other rejections such as outages.
 - Bill dates (`May2026`) are parsed without `strptime("%b")`, so they no longer depend on the process locale. Add `pyogero.__version__`.
 - The async client serializes `login()` and requests with a lock (Ogero allows one session per account).
+- Development/CI: new **Prepare release** workflow (bumps the version and changelog and opens the release pull request; merging it releases) and a changelog-based release body.
 - Development/CI: upgrade locked dependencies (aiohttp 3.14, pydantic 2.14, ruff 0.17.6, ...), bump `astral-sh/setup-uv` to v10, harden workflows (least-privilege permissions, timeouts, concurrency, Python 3.14, 3.14t and 3.15 test matrix), group Dependabot updates, and lint for Python 3.14 (`ruff` `target-version` was still `py312` although `requires-python` is `>=3.14`).
 
 ## 0.14.3

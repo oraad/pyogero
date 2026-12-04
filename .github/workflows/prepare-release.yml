@@ -1,0 +1,85 @@
+name: Prepare release
+
+# Run this from the Actions tab. It bumps the version, moves the changelog's
+# Unreleased entries under the new version and opens a release pull request.
+# Merging that pull request is the release: release.yml then runs the checks,
+# tags the version, builds, creates the GitHub release and publishes to PyPI.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: >-
+          Version bump. "auto" infers it from the commit subjects since the last
+          tag (feat = minor, breaking = major, otherwise patch).
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  # Never cancel a run that may already have pushed a branch.
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Open the release pull request
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Full history and tags: the bump is inferred from commits since the
+          # last tag. Credentials stay on so the release branch can be pushed.
+          fetch-depth: 0
+
+      - name: Setup uv
+        uses: ./.github/actions/setup-uv
+
+      - name: Bump version and changelog
+        id: prepare
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: python3 tools/release.py prepare --bump "$BUMP"
+
+      - name: Refresh the lock file
+        # The project's own version is recorded in uv.lock.
+        run: uv lock
+
+      - name: Test the release commit
+        # A pull request opened with the workflow token does not start the CI
+        # workflow, so check it here.
+        run: |
+          uv run ruff check .
+          uv run ruff format . --check
+          uv run pytest tests/ -m "not integration"
+
+      - name: Open the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          branch="release/v${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git add pyproject.toml CHANGELOG.md uv.lock
+          git commit -m "chore: release v${VERSION}"
+          git push origin "${branch}"
+          {
+            python3 tools/release.py notes "${VERSION}"
+            printf '\n---\nMerging this pull request releases v%s: the release workflow tags it, builds, creates the GitHub release and publishes to PyPI.\n' "${VERSION}"
+          } > "${RUNNER_TEMP}/pr-body.md"
+          gh pr create \
+            --base main \
+            --head "${branch}" \
+            --title "Release v${VERSION}" \
+            --body-file "${RUNNER_TEMP}/pr-body.md"
