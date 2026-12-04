@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0
+
 - Python 3.14: use deferred annotations (dropped `from __future__ import annotations`), a `type` alias for `Content`, `@dataclass(slots=True)` result types, `Self` for `BillAmount.parse`, and module loggers instead of the root logger (the library no longer calls `logging.debug`, which could install a root handler). Tested on the free-threaded `3.14t` build.
 - Add request timeouts (`timeout=`, default 30 s) to both clients; timeouts raise `OgeroCommunicationError`.
 - Add `SessionExpiredError` and `ReauthenticationFailedError`, both subclasses of `AuthenticationException`, so callers can tell a replaced session from rejected credentials without comparing messages.
