@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development/CI: the release workflow publishes in the same run that creates the tag (a tag created with the workflow token never started a separate publish run, so 0.15.0 had to be published by pushing the tag by hand), skips PyPI files that already exist, and `actionlint` was used to check the workflows.
+
 ## 0.15.0
 
 - Python 3.14: use deferred annotations (dropped `from __future__ import annotations`), a `type` alias for `Content`, `@dataclass(slots=True)` result types, `Self` for `BillAmount.parse`, and module loggers instead of the root logger (the library no longer calls `logging.debug`, which could install a root handler). Tested on the free-threaded `3.14t` build.
